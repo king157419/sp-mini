@@ -18,6 +18,8 @@ import urllib.request
 
 import webview
 
+import pi_sync
+
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 CFG_PATH = os.path.join(APP_DIR, "config.json")
 COURSES_PATH = os.path.join(APP_DIR, "courses.json")
@@ -127,7 +129,12 @@ def _err(code, message):
     return {"ok": False, "error": {"code": code, "message": message}}
 
 
+_pi = None   # 同步到树莓派，见 pi_sync.py
+
+
 def _call(method, path, body=None):
+    if method != "GET" and _pi:
+        _pi.kick()   # 改了任务：一秒后同步到树莓派
     try:
         with open(TOKEN_FILE, encoding="utf-8") as f:
             token = f.read().strip()
@@ -353,6 +360,8 @@ class TaskApi:
                 return 0
             with open(COURSES_PATH, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False)
+            if _pi:
+                _pi.kick()   # 课表变了也同步到树莓派
             return len(data.get("events") or [])
         except OSError:
             return -1
@@ -638,7 +647,10 @@ def main():
     except Exception:
         pass
     _enable_native_drag()
+    global _pi
     _install_sp_skin()
+    _pi = pi_sync.PiSync(_call, APP_DIR, COURSES_PATH, _log)
+    _pi.start()
     threading.Thread(target=_watchdog, daemon=True).start()
     api = Api()
     cfg = api._cfg

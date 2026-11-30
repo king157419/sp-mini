@@ -12,3 +12,5 @@ _*.bak*
 .omc/
 .env
 .env.*
+# 自动生成的个人任务数据，不进公开仓库
+weekly.json
